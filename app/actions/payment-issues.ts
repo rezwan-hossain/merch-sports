@@ -15,9 +15,16 @@ import { getRequestId } from "@/utils/requestUtils";
 import { audit, type AuditActor } from "@/lib/audit";
 import { verifyPayment } from "@/lib/payment-verify";
 import { reconcileOrder } from "@/lib/payment-reconcile";
-import { claimSlots, confirmPaidOrder, releaseHold } from "@/lib/slot-hold";
+import {
+  claimSlots,
+  confirmPaidOrder,
+  releaseExpiredHolds,
+  releaseHold,
+  SLOT_HOLD_MS,
+} from "@/lib/slot-hold";
+import { verifyGatewayPayment } from "@/lib/gateway-check";
 import { runPostPaymentSteps } from "@/lib/order-confirmation";
-import { revalidateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
 import { getActiveGatewayAlert, type GatewayAlert } from "@/lib/payment-gateway-alert";
 import { SSLCOMMERZ } from "@/lib/payment/sslcommerz/config";
 import { getTransaction, type TransactionCheck } from "@/lib/payment/sslcommerz/api";
@@ -499,6 +506,126 @@ export async function resolvePaymentIssue(
     }
     log.error({ err }, "action:error");
     return { success: false, error: "Something went wrong. Nothing was changed." };
+  } finally {
+    await log.flush();
+  }
+}
+
+// ─── Idle slot holds ──────────────────────────────────
+// Unpaid online checkouts with no activity (order placed / payment started)
+// for over an hour. Their slot is freed by the background sweep once the hold
+// runs out; this lets an admin do it right now — e.g. for orders placed while
+// holds were still 24 hours, or when a package looks sold out.
+
+// Most orders per click: each one that reached a gateway costs one gateway
+// call. The banner offers another click for the rest.
+const IDLE_RELEASE_BATCH = 50;
+
+function idleHoldWhere(now: number) {
+  return {
+    status: "PENDING" as const,
+    source: "ONLINE" as const,
+    holdExpiresAt: { not: null }, // null = parked for review / admin-owned
+    OR: [
+      { holdExpiresAt: { lt: new Date(now) } }, // already expired
+      { updatedAt: { lt: new Date(now - SLOT_HOLD_MS) } }, // idle > 1 hour
+    ],
+  };
+}
+
+export async function getIdleHolds(): Promise<{ orders: number; slots: number }> {
+  const { error } = await requireAdmin();
+  if (error) return { orders: 0, slots: 0 };
+  try {
+    const agg = await prisma.order.aggregate({
+      where: idleHoldWhere(Date.now()),
+      _count: { _all: true },
+      _sum: { qty: true },
+    });
+    return { orders: agg._count._all, slots: agg._sum.qty ?? 0 };
+  } catch (err) {
+    logger.error({ err }, "idleHolds:count_failed");
+    return { orders: 0, slots: 0 };
+  }
+}
+
+export async function releaseIdleHolds(): Promise<{
+  released: number;
+  paid: number;
+  unsure: number;
+  remaining: number;
+  error: string | null;
+}> {
+  const empty = { released: 0, paid: 0, unsure: 0, remaining: 0 };
+  const { error, dbUser } = await requireAdmin();
+  if (error || !dbUser) return { ...empty, error: error ?? "Unauthorized" };
+
+  const log = logger.child({
+    requestId: await getRequestId(),
+    action: "releaseIdleHolds",
+    adminId: dbUser.id,
+  });
+  log.info("action:start");
+
+  try {
+    const now = Date.now();
+    const idle = await prisma.order.findMany({
+      where: idleHoldWhere(now),
+      select: { id: true },
+      orderBy: { updatedAt: "asc" },
+      take: IDLE_RELEASE_BATCH,
+    });
+    const ids = idle.map((o) => o.id);
+    if (ids.length === 0) return { ...empty, error: null };
+
+    // 1. End their holds now (1 s in the past, so "expired" is unambiguous).
+    //    Conditional on PENDING: an order paid a moment ago is left alone.
+    await prisma.order.updateMany({
+      where: { id: { in: ids }, status: "PENDING", holdExpiresAt: { not: null } },
+      data: { holdExpiresAt: new Date(Date.now() - 1000) },
+    });
+
+    // 2. The normal, audited release: orders that reached a gateway are only
+    //    freed after the gateway confirms they weren't paid; paid ones are
+    //    parked for review instead; gateway unreachable → left for the sweep.
+    const { slugs } = await releaseExpiredHolds({
+      orderIds: ids,
+      limit: ids.length,
+      verifyGatewayPayment,
+    });
+
+    // 3. What happened to each.
+    const after = await prisma.order.findMany({
+      where: { id: { in: ids } },
+      select: { status: true, holdExpiresAt: true },
+    });
+    const released = after.filter((o) => o.status === "CANCELLED").length;
+    const paid = after.filter(
+      (o) => o.status === "CONFIRMED" || (o.status === "PENDING" && o.holdExpiresAt === null),
+    ).length;
+    const unsure = after.length - released - paid;
+    const remaining = await prisma.order.count({ where: idleHoldWhere(Date.now()) });
+
+    // Event pages show "slots left" — refresh them now.
+    for (const slug of slugs) updateTag(`event-${slug}`);
+    if (slugs.length > 0) {
+      updateTag("events");
+      updateTag("upcoming-events");
+    }
+
+    await audit({
+      actor: { id: dbUser.id, label: dbUser.email },
+      action: "order.idle_holds_released",
+      entityType: "order",
+      entityId: "bulk",
+      summary: `Released idle slot holds: ${released} freed, ${paid} found paid (kept), ${unsure} couldn't be checked (left for the automatic sweep)`,
+    });
+
+    log.info({ checked: ids.length, released, paid, unsure, remaining }, "idleHolds:released");
+    return { released, paid, unsure, remaining: Math.max(0, remaining - unsure), error: null };
+  } catch (err) {
+    log.error({ err }, "idleHolds:release_failed");
+    return { ...empty, error: "Couldn't release the slots. Try again." };
   } finally {
     await log.flush();
   }

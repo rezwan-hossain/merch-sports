@@ -108,11 +108,13 @@ export type GatewayCheck = (spOrderId: string) => Promise<"PAID" | "NOT_PAID">;
  *   - gateway says PAID                          → NOT released; parked for
  *     manual review (holdExpiresAt = null) and returned in `parked`
  *
- * Pass `packageId` to limit the sweep to one package.
+ * Pass `packageId` to limit the sweep to one package, or `orderIds` to only
+ * these orders (the admin "Release idle slots" button).
  */
 export async function releaseExpiredHolds(
   options: {
     packageId?: number;
+    orderIds?: string[];
     limit?: number;
     verifyGatewayPayment?: GatewayCheck;
   } = {},
@@ -125,6 +127,7 @@ export async function releaseExpiredHolds(
       source: "ONLINE",
       holdExpiresAt: { lt: now },
       ...(options.packageId !== undefined && { packageId: options.packageId }),
+      ...(options.orderIds && { id: { in: options.orderIds } }),
     },
     select: { id: true, payment: { select: { paymentId: true } } },
     take: options.limit ?? 200,

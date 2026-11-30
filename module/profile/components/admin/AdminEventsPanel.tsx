@@ -11,6 +11,7 @@ import { EventFilters } from "./EventFilters";
 import { EventOrdersModal } from "./EventOrdersModal";
 import { EventActivityModal } from "./EventActivityModal";
 import { PaymentIssuesBanner } from "./PaymentIssuesBanner";
+import { IdleHoldsBanner } from "./IdleHoldsBanner";
 import { GatewayAlertBanner } from "./GatewayAlertBanner";
 import { SmsBalanceBanner } from "./SmsBalanceBanner";
 import { PaymentIssuesModal } from "./PaymentIssuesModal";
@@ -122,6 +123,9 @@ export function AdminEventsPanel({
             issues={paymentIssues}
             onOpen={() => setIssuesFor("all")}
           />
+
+          {/* Unpaid checkouts idle > 1 hour still holding slots — release now */}
+          <IdleHoldsBanner onReleased={() => void loadIssues()} />
 
           {/* Stats */}
           <EventStatsBar events={events} />

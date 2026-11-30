@@ -12,9 +12,11 @@
 // The page's own cache (cacheLife "hours") then picks up the freed slots on its
 // next revalidation; checkout itself always sees the live count.
 
-// Holds last 24 hours (SLOT_HOLD_MS), so checking hourly is plenty: an
-// abandoned slot comes back at most ~1 hour after its hold expires.
-const SWEEP_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+// Holds last 1 hour (SLOT_HOLD_MS). Checking every 10 minutes means an
+// abandoned slot comes back at most ~10 minutes after its hold expires. Each
+// expired hold is checked with its gateway before release, so a runner who
+// actually paid never loses the slot.
+const SWEEP_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
 
 // Payments whose callback never confirmed them are checked with ShurjoPay far
 // more often — a runner who paid shouldn't wait an hour for confirmation.

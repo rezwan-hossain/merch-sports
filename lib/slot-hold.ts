@@ -22,7 +22,10 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/lib/generated/prisma";
 import { audit, SYSTEM } from "@/lib/audit";
 
-export const SLOT_HOLD_MS = 24 * 60 * 60 * 1000; // 24 hours
+// How long an unpaid online checkout keeps its slot. The hold is refreshed
+// each time the runner starts a payment, so the hour counts from their last
+// attempt, not from when the order was placed.
+export const SLOT_HOLD_MS = 60 * 60 * 1000; // 1 hour
 const SLOT_HOLD_HOURS = SLOT_HOLD_MS / (60 * 60 * 1000);
 
 export function newHoldExpiry(now: Date = new Date()): Date {

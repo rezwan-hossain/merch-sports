@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     log.info({ tranId, orderId, result }, "payment:checked");
 
     // 5. Not paid: if SSLCommerz says this attempt ended (failed, cancelled,
-    //    expired), free the slot now instead of holding it for 24 hours.
+    //    expired), free the slot now instead of holding it for the full hour.
     if (result === "NOT_PAID") {
       await releaseSlotIfEnded(tranId, log);
     }

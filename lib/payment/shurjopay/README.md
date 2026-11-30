@@ -24,7 +24,7 @@ to find that step.
    │
    ▼
  placeOrder()                                   app/actions/checkout.ts
-   │  order PENDING + slot held for 24h
+   │  order PENDING + slot held for 1 hour
    ▼
  initiateShurjoPayPayment()                     app/actions/payment.ts
    │  checks: settings ok? earlier attempt already paid? keep the slot
@@ -76,7 +76,7 @@ Search for the text in the last column (VS Code: `Ctrl+Shift+F`).
 
 **Before ①: the order** — `app/actions/checkout.ts` → `placeOrder()`
 Creates the order (PENDING), its registration and payment rows, and holds the
-package slot for 24 hours (`Order.holdExpiresAt`, `lib/slot-hold.ts`).
+package slot for 1 hour (`Order.holdExpiresAt`, `lib/slot-hold.ts`).
 
 **Start the payment** — `app/actions/payment.ts` → `initiateShurjoPayPayment()`
 Before talking to ShurjoPay it checks:
@@ -84,7 +84,7 @@ Before talking to ShurjoPay it checks:
   customers back to `localhost`);
 - an earlier attempt for this order wasn't already paid (`reconcileOrder()` — if it
   was, it confirms that one instead of charging twice);
-- the runner's slot is still held (refreshes the 24h hold, or takes the slot back).
+- the runner's slot is still held (refreshes the 1-hour hold, or takes the slot back).
 
 **① Request Token → ② Return Token** — `index.ts` → `getShurjoPayToken()`
 ```ts
@@ -183,7 +183,7 @@ Customers close tabs. ShurjoPay has no IPN, so these run ⑦ for us:
 |---|---|---|
 | "Confirming your payment…" page | while the runner waits; asks ShurjoPay at most every 15s | `app/actions/payment-status.ts` → `getPaymentProgress()` |
 | Reconciler | every 5 minutes; PENDING online orders from the last 3 days | `instrumentation.ts` → `lib/payment-reconcile.ts` |
-| Hold sweep | every hour; holds older than 24h | `instrumentation.ts` → `releaseExpiredHolds()` in `lib/slot-hold.ts` |
+| Hold sweep | every 10 min; holds older than 1 hour | `instrumentation.ts` → `releaseExpiredHolds()` in `lib/slot-hold.ts` |
 
 The hourly sweep **only frees a slot after ShurjoPay confirms it wasn't paid**. If
 ShurjoPay says it *was* paid, the order is parked for an admin instead

@@ -28,14 +28,14 @@
 //
 //  1. CREATE ORDER — placeOrder (app/actions/checkout.ts)
 //     Order PENDING + Registration + Payment PENDING, and the package slot is
-//     claimed with a 24h hold (Order.holdExpiresAt, lib/slot-hold.ts).
+//     claimed with a 1-hour hold (Order.holdExpiresAt, lib/slot-hold.ts).
 //
 //  2. START PAYMENT — initiateShurjoPayPayment (app/actions/payment.ts)
 //     a. Payment config sane? (lib/payment-config.ts) — else refuse + audit.
 //     b. Order already has a ShurjoPay session (Payment.paymentId)? Ask
 //        ShurjoPay first (reconcileOrder) — if that one was paid, confirm it
 //        instead of charging twice.
-//     c. Refresh the 24h hold (or reclaim a system-released order's slot).
+//     c. Refresh the 1-hour hold (or reclaim a system-released order's slot).
 //     d. getShurjoPayToken   POST {API}/api/get_token   {username, password}
 //        → no token: "Payment gateway unavailable" + audit payment.gateway_error
 //     e. createShurjoPayPayment POST {API}/api/secret-pay  (Bearer token)
@@ -63,8 +63,8 @@
 //       which asks ShurjoPay at most every 15s.
 //     - Reconciler, every 5 min (instrumentation.ts → lib/payment-reconcile.ts):
 //       PENDING online orders from the last 3 days → ask ShurjoPay → confirm paid.
-//     - Hold sweep, hourly (instrumentation.ts → releaseExpiredHolds): holds past
-//       24h are cancelled ONLY after ShurjoPay confirms no payment; paid ones are
+//     - Hold sweep, every 10 min (instrumentation.ts → releaseExpiredHolds): holds
+//       past 1 hour are cancelled ONLY after ShurjoPay confirms no payment; paid ones are
 //       parked for an admin (Payment issues panel).
 //
 // ───────────────────────────────────────────────────────────────────────────

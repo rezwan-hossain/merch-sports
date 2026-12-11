@@ -13,8 +13,11 @@ import {
   GENDERS,
   PAYMENT_METHODS,
   RUNNER_CATEGORIES,
+  cleanNationalId,
   isValidBDPhone,
   isValidEmail,
+  isValidNationalId,
+  NATIONAL_ID_REQUIRED,
 } from "@/lib/registration-options";
 import { tshirtSizes } from "@/module/checkout/data/tshirtSizes";
 
@@ -37,6 +40,7 @@ export type RegistrationInput = {
   emergencyContactNumber?: unknown;
   communityName?: unknown;
   runnerCategory: unknown;
+  nationalId?: unknown;
   paymentMethod: unknown;
 };
 
@@ -53,6 +57,7 @@ export type CleanRegistration = {
   emergencyContactNumber: string | null;
   communityName: string | null;
   runnerCategory: string;
+  nationalId: string | null; // NID / birth registration (digits) or passport (A–Z, 0–9); null = not given (only when optional)
   paymentMethod: string;
 };
 
@@ -119,6 +124,12 @@ export function validateRegistration(input: RegistrationInput): RegistrationChec
   if (communityName.length > MAX.community)
     return fail("communityName", `Community name must be under ${MAX.community} characters.`);
 
+  // Required while NATIONAL_ID_REQUIRED is on (Bangladesh Police). When it's
+  // off, empty is allowed — but anything typed must still be a valid number.
+  const nationalId = typeof input.nationalId === "string" ? cleanNationalId(text(input.nationalId)) : "";
+  if ((NATIONAL_ID_REQUIRED || nationalId) && !isValidNationalId(nationalId))
+    return fail("nationalId", "Enter a valid NID (10, 13 or 17 digits), birth certificate number (17 digits) or passport number.");
+
   return {
     ok: true,
     data: {
@@ -134,6 +145,7 @@ export function validateRegistration(input: RegistrationInput): RegistrationChec
       emergencyContactNumber: emergencyContactNumber || null,
       communityName: communityName || null,
       runnerCategory: input.runnerCategory,
+      nationalId: nationalId || null,
       paymentMethod: input.paymentMethod,
     },
   };

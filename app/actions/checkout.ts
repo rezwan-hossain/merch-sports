@@ -247,6 +247,7 @@ export async function placeOrder(formData: {
   emergencyContactNumber?: string;
   communityName?: string;
   runnerCategory: string;
+  nationalId?: string;
   paymentMethod: string;
   couponCode?: string;
 }) {
@@ -300,6 +301,7 @@ export async function placeOrder(formData: {
     emergencyContactNumber: reg.emergencyContactNumber ?? undefined,
     communityName: reg.communityName ?? undefined,
     runnerCategory: reg.runnerCategory,
+    nationalId: reg.nationalId ?? undefined,
     paymentMethod: reg.paymentMethod,
   };
 
@@ -658,6 +660,7 @@ export async function placeOrder(formData: {
           emergencyContactNumber: formData.emergencyContactNumber || null,
           communityName: formData.communityName || null,
           runnerCategory: formData.runnerCategory,
+          nationalId: reg.nationalId,
         },
       });
 

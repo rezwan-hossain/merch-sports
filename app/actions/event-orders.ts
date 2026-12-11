@@ -35,6 +35,7 @@ const ORDER_INCLUDE = {
       runnerCategory: true,
       emergencyContactName: true,
       emergencyContactNumber: true,
+      nationalId: true,
       bibNumber: true,
       email: true,
       birthDate: true,

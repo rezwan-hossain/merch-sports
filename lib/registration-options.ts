@@ -49,3 +49,36 @@ export const isValidBDPhone = (value: string) =>
   BD_PHONE_REGEX.test(value.replace(/[\s-]/g, ""));
 
 export const isValidEmail = (value: string) => EMAIL_REGEX.test(value.trim());
+
+// ─── ID number: NID / birth registration / passport ───
+//
+// ON/OFF SWITCH. true = every runner must give an ID number at checkout
+// (Bangladesh Police currently requires it for event security).
+// false = the field stays on the form as optional: no red *, no police
+// disclaimer, and an empty field is fine — but a number that IS typed must
+// still be valid. Change it, then rebuild + restart. No database change needed
+// (Registration.nationalId is nullable).
+export const NATIONAL_ID_REQUIRED = true;
+
+// Bangladesh NID: 10 digits (smart card) or 13 / 17 digits (older cards).
+// Birth registration number: 17 digits.
+// Passport (foreign runners): 6–9 letters and digits with at least one letter
+// (e.g. A01234567). All-digit 6–9 entries are refused on purpose: they're far
+// more often a mistyped NID than a passport.
+// Runners may type spaces, dashes, lowercase or Bangla digits (০–৯) — stored
+// cleaned: uppercase, 0–9, no spaces.
+
+/** Cleaned ID: Bangla → Latin digits, spaces/dashes removed, uppercase. */
+export const cleanNationalId = (value: string) =>
+  value
+    .replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6))
+    .replace(/[\s-]/g, "")
+    .toUpperCase();
+
+const NID_OR_BIRTH = /^(\d{10}|\d{13}|\d{17})$/;
+const PASSPORT = /^(?=.*[A-Z])[A-Z0-9]{6,9}$/;
+
+export const isValidNationalId = (value: string) => {
+  const id = cleanNationalId(value);
+  return NID_OR_BIRTH.test(id) || PASSPORT.test(id);
+};

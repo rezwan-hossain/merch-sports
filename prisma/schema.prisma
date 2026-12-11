@@ -169,6 +169,10 @@ model Registration {
   emergencyContactNumber String?
   communityName          String?
   runnerCategory         String
+  // NID / birth registration number (digits) or passport number (A–Z, 0–9).
+  // Required at online checkout (Bangladesh Police asks for it); null on older
+  // registrations. See isValidNationalId in lib/registration-options.ts.
+  nationalId             String?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
   email                  String?

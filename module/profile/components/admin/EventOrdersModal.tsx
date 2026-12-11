@@ -233,6 +233,7 @@ export function EventOrdersModal({ event, onClose, initialView }: Props) {
       "T-Shirt Size",
       "Runner Category",
       "Community",
+      "NID / Birth Certificate / Passport",
       "Package",
       "Distance",
       "Qty",
@@ -266,6 +267,8 @@ export function EventOrdersModal({ event, onClose, initialView }: Props) {
       order.registration?.tshirtSize || "",
       order.registration?.runnerCategory || "",
       order.registration?.communityName || "",
+      // ="…" keeps Excel from turning a 17-digit number into 1.23E+16.
+      order.registration?.nationalId ? `="${order.registration.nationalId}"` : "",
       order.package.name,
       order.package.distance,
       order.qty,

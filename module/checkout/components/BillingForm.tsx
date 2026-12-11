@@ -10,6 +10,9 @@ import {
 } from "@/components/ui/select";
 import { tshirtSizes } from "../data/tshirtSizes";
 import { BillingFormData } from "@/types/checkout";
+import { isValidNationalId, NATIONAL_ID_REQUIRED } from "@/lib/registration-options";
+import { Phone, ShieldCheck } from "lucide-react";
+import { PHONE } from "@/lib/business-info";
 import {
   useState,
   useRef,
@@ -77,6 +80,8 @@ export const BillingForm = forwardRef<BillingFormRef, BillingFormProps>(
         ...(eventType !== "VIRTUAL"
           ? ["tshirtSize" as keyof BillingFormData]
           : []),
+        // Last field on the form; required only while the switch is on.
+        ...(NATIONAL_ID_REQUIRED ? ["nationalId" as keyof BillingFormData] : []),
       ],
       [eventType],
     );
@@ -95,6 +100,7 @@ export const BillingForm = forwardRef<BillingFormRef, BillingFormProps>(
       emergencyContactNumber: useRef<HTMLInputElement>(null),
       communityName: useRef<HTMLInputElement>(null),
       runnerCategory: useRef<HTMLButtonElement>(null),
+      nationalId: useRef<HTMLInputElement>(null),
     };
 
     // Validate a single field
@@ -152,6 +158,15 @@ export const BillingForm = forwardRef<BillingFormRef, BillingFormProps>(
 
           case "runnerCategory":
             if (!value) return "Runner category is required";
+            return "";
+
+          case "nationalId":
+            if (!value.trim())
+              return NATIONAL_ID_REQUIRED
+                ? "NID / Birth certificate / Passport number is required"
+                : "";
+            if (!isValidNationalId(value))
+              return "Enter a valid NID (10, 13 or 17 digits), birth certificate number (17 digits) or passport number";
             return "";
 
           case "emergencyContactNumber":
@@ -215,6 +230,16 @@ export const BillingForm = forwardRef<BillingFormRef, BillingFormProps>(
           if (!firstInvalidField) {
             firstInvalidField = "emergencyContactNumber";
           }
+        }
+      }
+
+      // ID number when optional (switch off): checked only if something is typed.
+      if (!NATIONAL_ID_REQUIRED && formData.nationalId.trim()) {
+        newTouched.nationalId = true;
+        const error = validateField("nationalId", formData.nationalId);
+        if (error) {
+          newErrors.nationalId = error;
+          if (!firstInvalidField) firstInvalidField = "nationalId";
         }
       }
 
@@ -580,6 +605,82 @@ export const BillingForm = forwardRef<BillingFormRef, BillingFormProps>(
             </Select>
             <ErrorMessage field="runnerCategory" />
           </div>
+        </div>
+
+        {/* ── NID / Birth certificate / Passport — last field, required ── */}
+        <div>
+          <label
+            htmlFor="nationalId"
+            className="mb-1.5 sm:mb-2 block text-xs sm:text-sm font-semibold text-neutral-800 uppercase"
+          >
+            NID / Birth Certificate / Passport Number{" "}
+            {NATIONAL_ID_REQUIRED ? (
+              <span className="text-red-500 font-semibold">*</span>
+            ) : (
+              <span className="font-normal normal-case text-gray-400">(optional)</span>
+            )}
+          </label>
+          <Input
+            id="nationalId"
+            ref={inputRefs.nationalId}
+            className={`h-10 sm:h-11 border ${
+              touched.nationalId && errors.nationalId
+                ? "border-red-500 focus:ring-red-500"
+                : "border-gray-200"
+            } bg-background rounded-md text-sm sm:text-base tracking-wide`}
+            type="text"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={25}
+            placeholder="e.g., 1234567890 or A01234567"
+            aria-describedby={NATIONAL_ID_REQUIRED ? "nationalId-help nationalId-note" : "nationalId-help"}
+            value={formData.nationalId}
+            onChange={(e) => handleFieldChange("nationalId", e.target.value)}
+            onBlur={() => handleBlur("nationalId")}
+            required={NATIONAL_ID_REQUIRED}
+          />
+          <ErrorMessage field="nationalId" />
+
+          {/* Help: what to use when there's no NID */}
+          <div id="nationalId-help" className="mt-2 space-y-1 text-xs leading-relaxed text-neutral-600">
+            <p>
+              <strong className="font-semibold text-neutral-800">Under 18?</strong> Use the birth
+              certificate number, or a parent&apos;s/guardian&apos;s NID.
+            </p>
+            {/* Only needed while the number is mandatory */}
+            {NATIONAL_ID_REQUIRED && (
+              <p>
+                <strong className="font-semibold text-neutral-800">
+                  No NID, birth certificate or passport?
+                </strong>{" "}
+                Call{" "}
+                <a
+                  href={`tel:${PHONE}`}
+                  className="inline-flex items-center gap-1 font-medium text-neutral-900 underline underline-offset-2"
+                >
+                  <Phone className="h-3 w-3" aria-hidden />
+                  {PHONE}
+                </a>{" "}
+                and we&apos;ll register you.
+              </p>
+            )}
+          </div>
+
+          {/* Disclaimer: why we ask (only while it's mandatory) */}
+          {NATIONAL_ID_REQUIRED && (
+            <p
+              id="nationalId-note"
+              className="mt-2 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
+            >
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden />
+              <span>
+                <strong className="font-semibold">Mandatory by Bangladesh Police for security reasons.</strong>{" "}
+                Every runner must give a National ID (NID), Birth Certificate or Passport number. It is shared only
+                with the authorities for event security, never shown publicly.
+              </span>
+            </p>
+          )}
         </div>
       </div>
     );

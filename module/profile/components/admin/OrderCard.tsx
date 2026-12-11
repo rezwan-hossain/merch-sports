@@ -20,6 +20,7 @@ import {
   Shirt,
   Heart,
   Users,
+  IdCard,
   Hash,
   UserX,
   Pencil,
@@ -407,6 +408,15 @@ export function OrderCard({
                           icon: Users,
                           label: "Community",
                           value: order.registration.communityName,
+                        },
+                      ]
+                    : []),
+                  ...(order.registration.nationalId
+                    ? [
+                        {
+                          icon: IdCard,
+                          label: "NID / Birth Cert. / Passport",
+                          value: order.registration.nationalId,
                         },
                       ]
                     : []),

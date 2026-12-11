@@ -12,6 +12,11 @@ import { useRouter } from "next/navigation";
 import { placeOrder } from "@/app/actions/checkout";
 import { initiateShurjoPayPayment } from "@/app/actions/payment";
 import { initiateSslCommerzPayment } from "@/app/actions/payment-sslcommerz";
+import {
+  cleanNationalId,
+  isValidNationalId,
+  NATIONAL_ID_REQUIRED,
+} from "@/lib/registration-options";
 
 type CheckoutPageProps = {
   item: CheckoutItem;
@@ -80,6 +85,7 @@ const CheckoutPage = ({
     emergencyContactNumber: "",
     communityName: "",
     runnerCategory: "",
+    nationalId: "",
   });
 
   // Fields that are missing or wrong, by name ("Blood group", "Phone number"…),
@@ -107,6 +113,12 @@ const CheckoutPage = ({
     )
       missing.push("Emergency contact number");
     if (!filled(formData.runnerCategory)) missing.push("Runner category");
+    // Required → must be valid. Optional → only checked when something is typed.
+    if (
+      (NATIONAL_ID_REQUIRED || filled(formData.nationalId)) &&
+      !isValidNationalId(formData.nationalId)
+    )
+      missing.push("NID / Birth certificate / Passport number");
 
     return missing;
   }, [formData, eventType]);
@@ -159,6 +171,7 @@ const CheckoutPage = ({
           emergencyContactNumber: formData.emergencyContactNumber || "",
           communityName: formData.communityName || "",
           runnerCategory: formData.runnerCategory,
+          nationalId: cleanNationalId(formData.nationalId),
           paymentMethod,
           couponCode: appliedCoupon?.code || undefined,
         }),

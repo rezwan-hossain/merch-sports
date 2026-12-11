@@ -22,6 +22,7 @@ export type BillingFormData = {
   emergencyContactNumber: string;
   communityName: string;
   runnerCategory: string;
+  nationalId: string;
 };
 
 export type AppliedCoupon = {

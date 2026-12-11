@@ -184,6 +184,7 @@ export type EventOrder = {
     runnerCategory: string;
     emergencyContactName: string | null;
     emergencyContactNumber: string | null;
+    nationalId: string | null; // NID / birth certificate; null on older orders
     bibNumber: string | null;
     email: string | null;
     birthDate: string | null;

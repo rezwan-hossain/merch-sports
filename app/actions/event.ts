@@ -33,6 +33,15 @@ export async function getAllEvents() {
   }
 }
 
+// Slugs of public events, for the event page's generateStaticParams (build time).
+export async function getPublicEventSlugs(): Promise<string[]> {
+  const events = await prisma.event.findMany({
+    where: { isActive: true, isArchived: false },
+    select: { slug: true },
+  });
+  return events.map((e) => e.slug);
+}
+
 export async function getEventBySlug(slug: string) {
   "use cache";
   cacheLife("hours");

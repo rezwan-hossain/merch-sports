@@ -1,7 +1,9 @@
 // module/event/pages/EventDetailPage.tsx
 import { Suspense } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import DescriptionViewSwitch, {
+  DescriptionToggle,
+} from "../components/DescriptionViewSwitch";
 
 import type { EventData } from "@/types/event";
 import EventInfoCard from "../components/EventInfoCard";
@@ -32,10 +34,7 @@ const CountdownTimer = dynamic(() => import("../components/CountdownTimer"), {
 
 type EventDetailPageProps = {
   event: EventData;
-  searchParams?: { view?: string };
 };
-
-type ViewMode = "styled" | "unstyled";
 
 // Pre-compute formatted values on server
 function formatEventDate(date: string | Date): string {
@@ -53,10 +52,14 @@ function formatEventDate(date: string | Date): string {
 //   });
 // }
 
-const EventDetailPage = ({ event, searchParams }: EventDetailPageProps) => {
-  const view: ViewMode =
-    (searchParams?.view as ViewMode) === "styled" ? "styled" : "unstyled";
-  const isUnstyled = view === "unstyled";
+const EventDetailPage = ({ event }: EventDetailPageProps) => {
+  // Default description view; DescriptionViewSwitch shows the styled one for ?view=styled.
+  const unstyledDescription = (
+    <div
+      className="prose mt-14 prose-slate [&>h2]:mt-12 [&>h2]:flex [&>h2]:items-center [&>h2]:font-mono [&>h2]:text-sm/7 [&>h2]:font-medium [&>h2]:text-slate-900 [&>h2]:before:mr-3 [&>h2]:before:h-3 [&>h2]:before:w-1.5 [&>h2]:before:rounded-r-full [&>h2]:before:bg-cyan-200 [&>h2:nth-of-type(3n)]:before:bg-violet-200 [&>h2:nth-of-type(3n+2)]:before:bg-indigo-200 [&>ul]:mt-6 [&>ul]:list-['\2013\20'] [&>ul]:pl-5"
+      dangerouslySetInnerHTML={{ __html: event.description }}
+    />
+  );
 
   const isCompleted = event.status === "COMPLETED";
 
@@ -108,31 +111,25 @@ const EventDetailPage = ({ event, searchParams }: EventDetailPageProps) => {
           <div>
 
             <section className="mt-6 lg:mt-10">
-              <div className="flex items-center justify-end mb-4">
-                <Link
-                  href={`?view=${isUnstyled ? "styled" : "unstyled"}`}
-                  className="text-sm font-medium underline underline-offset-4"
-                  prefetch={false}
-                >
-                  Switch to {isUnstyled ? "styled" : "unstyled"}
-                </Link>
-              </div>
-
-              <h2 className="font-display text-3xl lg:text-4xl tracking-wide mb-6">
-                EVENT DETAILS
-              </h2>
-
-              {isUnstyled ? (
-                <div
-                  className="prose mt-14 prose-slate [&>h2]:mt-12 [&>h2]:flex [&>h2]:items-center [&>h2]:font-mono [&>h2]:text-sm/7 [&>h2]:font-medium [&>h2]:text-slate-900 [&>h2]:before:mr-3 [&>h2]:before:h-3 [&>h2]:before:w-1.5 [&>h2]:before:rounded-r-full [&>h2]:before:bg-cyan-200 [&>h2:nth-of-type(3n)]:before:bg-violet-200 [&>h2:nth-of-type(3n+2)]:before:bg-indigo-200 [&>ul]:mt-6 [&>ul]:list-['\2013\20'] [&>ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: event.description }}
+              {/* ?view= is read in the browser so this page stays cacheable.
+                  The fallback (default "unstyled" view) is what the cached
+                  HTML contains; DescriptionViewSwitch swaps in on load. */}
+              <Suspense
+                fallback={
+                  <>
+                    <DescriptionToggle isUnstyled />
+                    <h2 className="font-display text-3xl lg:text-4xl tracking-wide mb-6">
+                      EVENT DETAILS
+                    </h2>
+                    {unstyledDescription}
+                  </>
+                }
+              >
+                <DescriptionViewSwitch
+                  unstyled={unstyledDescription}
+                  styled={<RichDescription html={event.description} />}
                 />
-              ) : (
-                // <Suspense fallback={<DescriptionSkeleton />}>
-                //   <EventDescription description={event.description} />
-                // </Suspense>
-                <RichDescription html={event.description} />
-              )}
+              </Suspense>
             </section>
           </div>
 

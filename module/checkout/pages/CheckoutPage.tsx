@@ -5,7 +5,10 @@ import { useState, useRef, useMemo, useEffect } from "react";
 import { BillingForm, BillingFormRef } from "../components/BillingForm";
 import { OrderSummary } from "../components/OrderSummary";
 import { CheckoutAlert } from "../components/CheckoutAlert";
-import { defaultPaymentMethod, paymentMethodName } from "../components/PaymentMethodSelector";
+import {
+  defaultPaymentMethod,
+  paymentMethodName,
+} from "../components/PaymentMethodSelector";
 import { HeroText } from "@/components/ui/HeroText";
 import { BillingFormData, CheckoutItem, AppliedCoupon } from "@/types/checkout";
 import { useRouter } from "next/navigation";
@@ -42,7 +45,9 @@ const CheckoutPage = ({
   const billingFormRef = useRef<BillingFormRef>(null);
 
   // SSLCommerz by default (ShurjoPay only if SSLCommerz is switched off).
-  const [paymentMethod, setPaymentMethod] = useState(() => defaultPaymentMethod(sslcommerzEnabled));
+  const [paymentMethod, setPaymentMethod] = useState(() =>
+    defaultPaymentMethod(sslcommerzEnabled),
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -99,13 +104,18 @@ const CheckoutPage = ({
 
     if (formData.fullName.trim().length < 2) missing.push("Full name");
     if (!EMAIL_REGEX.test(formData.email)) missing.push("Email");
-    if (!BD_PHONE_REGEX.test(cleanPhone(formData.phone))) missing.push("Phone number");
+    if (!BD_PHONE_REGEX.test(cleanPhone(formData.phone)))
+      missing.push("Phone number");
     if (!filled(formData.gender)) missing.push("Gender");
-    if (!filled(formData.birthDate) || new Date(formData.birthDate) >= new Date())
+    if (
+      !filled(formData.birthDate) ||
+      new Date(formData.birthDate) >= new Date()
+    )
       missing.push("Date of birth");
     if (!filled(formData.ageCategory)) missing.push("Age category");
     if (!filled(formData.bloodGroup)) missing.push("Blood group");
-    if (eventType !== "VIRTUAL" && !filled(formData.tshirtSize)) missing.push("T-shirt size");
+    if (eventType !== "VIRTUAL" && !filled(formData.tshirtSize))
+      missing.push("T-shirt size");
     // Optional, but if filled in it must be a valid number.
     if (
       filled(formData.emergencyContactNumber) &&
@@ -245,7 +255,13 @@ const CheckoutPage = ({
       router.push(`/order-confirmation?orderId=${orderId}`);
     } catch (err) {
       console.error("Error placing order:", err);
-      setError("An unexpected error occurred. Please try again.");
+      // Usually the server was too busy (e.g. the nginx checkout queue was
+      // full and answered 503) or the connection dropped. The form keeps its
+      // values, and orderIdRef reuses an already-created order, so pressing
+      // Pay again doesn't create a duplicate.
+      setError(
+        "Many runners are registering right now. Please wait a few seconds and press Pay again.",
+      );
       setLoading(false);
       submittingRef.current = false;
     }

@@ -7,7 +7,8 @@
 // cached and disables "Register" at 0 slots, so a package filled with abandoned
 // holds would never receive the checkout traffic that triggers the lazy sweep —
 // it would stay "sold out" forever. This timer frees those slots without any
-// visitor. The app runs as a single PM2 instance, so exactly one timer runs.
+// visitor. Exactly one copy of the timer runs: one PM2 instance in fork mode,
+// or PM2 instance 0 in cluster mode (see the NODE_APP_INSTANCE check below).
 //
 // The page's own cache (cacheLife "hours") then picks up the freed slots on its
 // next revalidation; checkout itself always sees the live count.
@@ -25,6 +26,12 @@ const RECONCILE_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   if (process.env.NEXT_PHASE === "phase-production-build") return;
+
+  // PM2 cluster mode runs several copies of the app; only copy 0 runs the
+  // timers below, so the sweep and reconciler never run more than once at a
+  // time (extra copies would only multiply gateway verify calls). Unset when
+  // not started by PM2 (npm run dev / start) and "0" in fork mode → runs.
+  if (process.env.NODE_APP_INSTANCE && process.env.NODE_APP_INSTANCE !== "0") return;
 
   // Dev hot reload can call register() again — keep a single timer.
   const g = globalThis as typeof globalThis & { __slotHoldSweep?: boolean };

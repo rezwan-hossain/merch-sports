@@ -4,7 +4,7 @@
 import { CheckoutItem, AppliedCoupon } from "@/types/checkout";
 import { CouponInput } from "./CouponInput";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { PaymentMethodSelector, paymentMethodName } from "./PaymentMethodSelector";
 
@@ -52,6 +52,19 @@ export const OrderSummary = ({
   // button gave no clue what was wrong — runners guessed "the coupon".)
   // No order is created until the form is valid (CheckoutPage.handlePlaceOrder).
   const isButtonDisabled = loading || !agreedToPrivacy;
+
+  // In a rush the Pay request can wait in the nginx checkout queue for several
+  // seconds. After 4 s of "Processing..." say so, so runners don't think the
+  // page froze and reload (which would lose their place in the line).
+  const [slowPay, setSlowPay] = useState(false);
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSlowPay(true), 4000);
+    return () => {
+      clearTimeout(timer);
+      setSlowPay(false);
+    };
+  }, [loading]);
 
   // "Missing: Blood group, T-shirt size and 2 more"
   const missingText =
@@ -190,7 +203,7 @@ export const OrderSummary = ({
       <button
         onClick={onPlaceOrder}
         disabled={isButtonDisabled}
-        className={`h-11 sm:h-12 w-full rounded-full font-bold text-sm sm:text-base transition-all flex items-center justify-center gap-2 ${
+        className={`min-h-11 sm:min-h-12 w-full rounded-full px-4 py-2 font-bold text-sm sm:text-base leading-tight text-center transition-all flex items-center justify-center gap-2 ${
           isButtonDisabled
             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
             : "bg-neon-lime text-black hover:opacity-90 shadow-lg shadow-neon-lime/30"
@@ -198,8 +211,12 @@ export const OrderSummary = ({
       >
         {loading ? (
           <>
-            <Loader2 className="h-4 w-4 sm:h-5 sm:w-5 animate-spin" />
-            <span className="text-xs sm:text-base">Processing...</span>
+            <Loader2 className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 animate-spin" />
+            <span className="text-xs sm:text-base" role="status" aria-live="polite">
+              {slowPay
+                ? "Many runners right now. You're in line, please don't close this page"
+                : "Processing..."}
+            </span>
           </>
         ) : paymentMethodName(paymentMethod) ? (
           `Pay ৳${finalPrice.toLocaleString()} with ${paymentMethodName(paymentMethod)}`

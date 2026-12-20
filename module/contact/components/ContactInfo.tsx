@@ -14,7 +14,7 @@ const ContactInfo = () => {
           </h3>
         </div>
         <div className="ml-16 flex flex-col gap-0.5 text-muted-foreground text-[15px]">
-          <span>(+88) 01791-161187</span>
+          {/* <span>(+88) 01791-161187</span> */}
           <span>(+88) 01670-445151</span>
         </div>
       </div>
@@ -32,7 +32,7 @@ const ContactInfo = () => {
           </h3>
         </div>
         <div className="ml-16 flex flex-col gap-0.5 text-muted-foreground text-[15px]">
-          <span>genzrunnersofficial@gmail.com</span>
+          {/* <span>genzrunnersofficial@gmail.com</span> */}
           <span>info@merchcommunication.com</span>
         </div>
       </div>
